@@ -160,7 +160,8 @@ public sealed class ReadOnlyDatabase : IDisposable
         return lines;
     }
 
-    private IReadOnlyList<string> Columns(string table)
+    /// <summary>Column names of one table, in table order.</summary>
+    public IReadOnlyList<string> Columns(string table)
     {
         var result = Run($"SELECT name FROM pragma_table_info({Literal(table)})", TimeSpan.FromSeconds(5), maxRows: null);
         return result.Rows.Select(r => (string)r[0]!).ToList();

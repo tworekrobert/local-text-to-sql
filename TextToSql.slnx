@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Bench/Bench.csproj" />
+    <Project Path="src/McpServer/McpServer.csproj" />
     <Project Path="src/TextToSql/TextToSql.csproj" />
   </Folder>
   <Folder Name="/tests/">

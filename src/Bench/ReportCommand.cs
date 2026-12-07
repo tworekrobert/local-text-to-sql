@@ -10,6 +10,9 @@ namespace Bench;
 /// Turns run files into the results report. Runs are grouped by question set, model and hint
 /// setting; within a group each rung is compared with the one below it on the same questions.
 /// A second run with an identical setup is a repeat, and the answers it changes are the noise floor.
+/// R0 to R3 answer at temperature 0 and R4 samples, so the two kinds of rung get their own noise:
+/// a step between temperature-0 rungs is measured against a temperature-0 repeat, and R4 counts as
+/// clear only when it beats the rung below it with every seed that was run.
 /// </summary>
 public static class ReportCommand
 {
@@ -26,6 +29,9 @@ public static class ReportCommand
         public bool Hints => (bool)Header["hints"]!;
         public string Rung => (string)Header["rung"]!;
         public string Setup => string.Join("|", SetupFields.Select(f => Header[f]?.ToJsonString()));
+        // Only sampling runs record how many candidates they drew.
+        public bool Samples => Header["candidates"] is not null;
+        public long Seed => (long?)Header["seed"] ?? 1;
     }
 
     public static int Run(string[] args)
@@ -55,10 +61,11 @@ public static class ReportCommand
 
         foreach (var setModel in runs.GroupBy(r => (r.Set, r.Model)))
         {
-            var noise = Noise(setModel.ToList());
+            var steady = Noise(setModel.Where(r => !r.Samples).ToList());
+            var sampling = Noise(setModel.Where(r => r.Samples).ToList());
             foreach (var group in setModel.GroupBy(r => r.Hints).OrderByDescending(g => g.Key))
             {
-                json.Add(Section(markdown, group.ToList(), noise));
+                json.Add(Section(markdown, group.ToList(), steady, sampling));
             }
             HintsSection(markdown, setModel.ToList());
         }
@@ -91,7 +98,8 @@ public static class ReportCommand
         return widest;
     }
 
-    private static JsonObject Section(StringBuilder md, List<Loaded> group, (int Flips, int Shared, Loaded First, Loaded Second)? noise)
+    private static JsonObject Section(StringBuilder md, List<Loaded> group,
+        (int Flips, int Shared, Loaded First, Loaded Second)? steady, (int Flips, int Shared, Loaded First, Loaded Second)? sampling)
     {
         var first = group[0];
         // One run per rung: the earliest. Later runs with the same setup are repeats, used only for noise.
@@ -138,34 +146,42 @@ public static class ReportCommand
             md.AppendLine("Each rung against the one before it, on the questions both answered:").AppendLine();
             md.AppendLine("| Step | Fixed | Broken | Net | Chance of a split this lopsided | Effect |");
             md.AppendLine("|---|---|---|---|---|---|");
+            var seedLines = new List<string>();
             for (var i = 1; i < rungs.Count; i++)
             {
-                var change = RunStats.Compare(rungs[i - 1].Answers, rungs[i].Answers);
-                var clear = RunStats.IsClear(change, noise?.Flips);
-                md.AppendLine(Invariant($"| {rungs[i - 1].Rung} → {rungs[i].Rung} | {change.Fixed} | {change.Broken} | {change.Net:+0;-0;0} | {Chance(change.ByChance)} | {(clear ? "clear" : "within noise")} |"));
+                var upper = rungs[i];
+                var seeds = upper.Samples ? group.Where(r => r.Setup == upper.Setup).ToList() : [upper];
+                var changes = seeds.Select(s => RunStats.Compare(rungs[i - 1].Answers, s.Answers)).ToList();
+                var change = changes[0];
+                var clear = changes.All(c => RunStats.IsClear(c, steady?.Flips));
+                md.AppendLine(Invariant($"| {rungs[i - 1].Rung} → {upper.Rung} | {change.Fixed} | {change.Broken} | {change.Net:+0;-0;0} | {Chance(change.ByChance)} | {(clear ? "clear" : "within noise")} |"));
+                if (seeds.Count > 1)
+                {
+                    seedLines.Add($"{rungs[i - 1].Rung} → {upper.Rung} with each seed: "
+                        + string.Join(", ", seeds.Zip(changes, (s, c) => Invariant($"{c.Net:+0;-0;0} (seed {s.Seed}, chance {Chance(c.ByChance)})"))) + ".");
+                }
                 stepJson.Add(new JsonObject
                 {
                     ["from"] = rungs[i - 1].Rung,
-                    ["to"] = rungs[i].Rung,
+                    ["to"] = upper.Rung,
                     ["shared"] = change.Shared,
                     ["fixed"] = change.Fixed,
                     ["broken"] = change.Broken,
                     ["by_chance"] = Math.Round(change.ByChance, 4),
+                    ["net_per_seed"] = new JsonArray(changes.Select(c => (JsonNode?)c.Net).ToArray()),
                     ["clear"] = clear,
                 });
             }
             md.AppendLine();
+            seedLines.ForEach(l => md.AppendLine(l).AppendLine());
         }
 
-        if (noise is { } n)
+        md.AppendLine(steady is { } t
+            ? $"Noise at temperature 0: running {Describe(t)}. A step counts as clear only when its net change is bigger than {t.Flips}."
+            : "Noise at temperature 0: not measured on this set, so those steps are judged on chance alone.").AppendLine();
+        if (sampling is { } m)
         {
-            md.AppendLine($"Noise: running {n.First.Rung} with hints {(n.First.Hints ? "on" : "off")} twice, with an identical setup, changed {n.Flips} of {n.Shared} answers "
-                + $"({RunStats.Score(n.First.Answers.ToList()).Correct} and {RunStats.Score(n.Second.Answers.ToList()).Correct} correct). "
-                + $"A step counts as clear only when its net change is bigger than {n.Flips}.").AppendLine();
-        }
-        else
-        {
-            md.AppendLine("Noise: not measured yet for this model and set, so effects are judged on chance alone.").AppendLine();
+            md.AppendLine($"Noise from sampling: running {Describe(m)}. A sampling rung counts as clear only when it beats the rung below it with every seed.").AppendLine();
         }
 
         md.AppendLine("Run files: " + string.Join(", ", group.Select(r => $"`{r.Path}`"))).AppendLine();
@@ -178,7 +194,8 @@ public static class ReportCommand
             ["hints"] = first.Hints,
             ["rungs"] = rungJson,
             ["steps"] = stepJson,
-            ["noise_flips"] = noise?.Flips,
+            ["noise_flips_temperature_0"] = steady?.Flips,
+            ["noise_flips_sampling"] = sampling?.Flips,
         };
     }
 
@@ -203,6 +220,10 @@ public static class ReportCommand
         }
         md.AppendLine();
     }
+
+    private static string Describe((int Flips, int Shared, Loaded First, Loaded Second) noise) =>
+        $"{noise.First.Rung} with hints {(noise.First.Hints ? "on" : "off")} twice, with an identical setup{(noise.First.Samples ? $" apart from the seed ({noise.First.Seed} and {noise.Second.Seed})" : "")}, "
+        + $"changed {noise.Flips} of {noise.Shared} answers ({RunStats.Score(noise.First.Answers.ToList()).Correct} and {RunStats.Score(noise.Second.Answers.ToList()).Correct} correct)";
 
     private static string Chance(double p) => p < 0.001 ? "under 0.1 %" : Invariant($"{100 * p:0.#} %");
 

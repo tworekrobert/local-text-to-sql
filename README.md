@@ -67,7 +67,7 @@ What each step adds, counted on the same questions:
 | R3 → R4, voting | 19 / 29 | 4 / 8 | +15 / +21 | 0.3 % / under 0.1 % | clear with both seeds |
 
 - **Example values are the biggest single gain.** Showing the model up to three stored values per column fixes 101 questions and breaks 47.
-- **Table selection does nothing here.** Asking the model which tables it needs before writing changes 132 answers in both directions and nets +10, which is noise. The databases have 3 to 13 tables, and no prompt came close to filling the 8,192-token context, so there is little to gain from leaving tables out.
+- **Table selection does nothing here.** Asking the model which tables it needs before writing changes 132 answers in both directions and nets +10, which is noise. The databases have 3 to 13 tables, and every full-schema prompt fit in the 8,192-token context (the largest, with example values, used 6,481 tokens), so there was no space problem for table selection to solve.
 - **Repair is cheap and safe.** Running the query and handing errors or empty results back for at most two more tries fixed 28 questions and broke none. Failed queries drop from 68 to 15.
 - **Voting helps a little, at four times the cost.** Five candidates and a majority vote add one to one and a half points over R3 for about 10 seconds per question instead of 2.
 - **BIRD's hints are worth 317 questions.** Without them R0 falls from 56.4 % to 35.7 %. Many questions depend on something only the hint says, such as what "normal" means for a lab value or which code stands for what.

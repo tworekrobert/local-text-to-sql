@@ -25,6 +25,19 @@ public static class Setup
         return new LocalModel(endpoint, options.Required("model"), options.Int("context", 8192), options.Int("reply-limit", 1024), thinking);
     }
 
+    /// <summary>--deny takes "table.column" names separated by commas.</summary>
+    public static QueryGuard Guard(Options options)
+    {
+        try
+        {
+            return new QueryGuard((options.Get("deny") ?? "").Split(','));
+        }
+        catch (ArgumentException ex)
+        {
+            throw new UsageException(ex.Message);
+        }
+    }
+
     public static Rung Rung(string name) =>
         Enum.TryParse<Rung>(name, ignoreCase: true, out var rung) && Enum.IsDefined(rung)
             ? rung

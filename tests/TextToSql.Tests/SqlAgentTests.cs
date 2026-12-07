@@ -1,5 +1,5 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.AI;
+using static TextToSql.Tests.ScriptedChat;
 
 namespace TextToSql.Tests;
 
@@ -24,34 +24,6 @@ public sealed class SqlAgentTests : IDisposable
         }
         database = new ReadOnlyDatabase(path);
     }
-
-    /// <summary>Answers with the given replies in order and keeps every conversation it was sent.</summary>
-    private sealed class ScriptedChat(params string[] replies) : IChatClient
-    {
-        private readonly Queue<string> queue = new(replies);
-
-        public List<List<ChatMessage>> Sent { get; } = [];
-
-        public List<ChatOptions?> Options { get; } = [];
-
-        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        {
-            Sent.Add(messages.ToList());
-            Options.Add(options);
-            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, queue.Dequeue())));
-        }
-
-        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private static string Sql(string query) => $"```sql\n{query}\n```";
 
     private async Task<(Attempt Attempt, ScriptedChat Chat)> Ask(Rung rung, params string[] replies)
     {

@@ -3,12 +3,12 @@ using TextToSql;
 
 const string usage = """
     Usage:
-      bench ask <question> --db <db_id> --model <tag> [--hint <text>] [--rung R3]
+      bench ask <question> --db <db_id> --model <tag> [--hint <text>] [--rung R3] [--deny table.column,...]
       bench run --set <file> --model <tag> [--rung R0|R1|R2|R3|R4] [--seed 1] [--no-hints] [--out <file>] [--backup <folder>]
       bench sample --count <n> --seed <n> --out <file>
       bench summary <run file>
       bench report [run files] [--out runs/report]
-      bench verify
+      bench verify [run files]
 
     Shared options:
       --questions <file>     BIRD questions (default data/dev_20251106.json)

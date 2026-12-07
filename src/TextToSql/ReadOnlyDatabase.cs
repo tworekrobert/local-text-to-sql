@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace TextToSql;
 
-public enum QueryOutcome { Rows, Error, TimedOut }
+public enum QueryOutcome { Rows, Error, TimedOut, Refused }
 
 public sealed record QueryResult(QueryOutcome Outcome, IReadOnlyList<string> Columns, IReadOnlyList<object?[]> Rows, bool Cut, string? Error)
 {
@@ -12,7 +12,8 @@ public sealed record QueryResult(QueryOutcome Outcome, IReadOnlyList<string> Col
 
 /// <summary>
 /// A SQLite file opened read-only. The open mode is the real protection: SQLite itself refuses
-/// every write. The time limit and the row cap only stop queries that are slow or huge.
+/// every write. The time limit and the row cap only stop queries that are slow or huge, and the
+/// optional guard refuses anything but one SELECT, and denied columns, before a query runs.
 /// </summary>
 public sealed class ReadOnlyDatabase : IDisposable
 {
@@ -21,9 +22,11 @@ public sealed class ReadOnlyDatabase : IDisposable
     private const int SqliteTestCtrlOptimizations = 15;
     private const uint SqliteCoroutines = 0x02000000;
     private readonly SqliteConnection connection;
+    private readonly QueryGuard? guard;
 
-    public ReadOnlyDatabase(string path)
+    public ReadOnlyDatabase(string path, QueryGuard? guard = null)
     {
+        this.guard = guard;
         if (!File.Exists(path))
         {
             // Without this check SQLite reports a vague "unable to open database file".
@@ -43,6 +46,11 @@ public sealed class ReadOnlyDatabase : IDisposable
     /// <param name="maxRows">Null reads every row; scoring needs that, the agent does not.</param>
     public QueryResult Run(string sql, TimeSpan timeLimit, int? maxRows)
     {
+        if (Refusal(sql) is { } refusal)
+        {
+            return QueryResult.Failed(QueryOutcome.Refused, refusal);
+        }
+
         var interrupted = 0;
         // sqlite3_interrupt is safe to call from another thread and is a no-op when nothing is running.
         var deadline = new Timer(_ =>
@@ -104,6 +112,9 @@ public sealed class ReadOnlyDatabase : IDisposable
         }
     }
 
+    /// <summary>Why the guard would refuse this query, or null if it may run (always null without a guard).</summary>
+    public string? Refusal(string sql) => guard?.Check(connection.Handle!, sql);
+
     /// <summary>Each table with its CREATE TABLE statement as SQLite stores it, in creation order.</summary>
     public IReadOnlyList<(string Name, string Create)> Tables()
     {
@@ -128,12 +139,18 @@ public sealed class ReadOnlyDatabase : IDisposable
     /// <summary>
     /// One line per column: up to three distinct values, read from the first 10,000 rows so that a
     /// column with one value across millions of rows does not turn into a full table scan.
+    /// A denied column keeps its line, with no values, so the prompt still shows it exists.
     /// </summary>
     public IReadOnlyList<string> ExampleValues(string table)
     {
         var lines = new List<string>();
         foreach (var column in Columns(table))
         {
+            if (guard is not null && guard.IsDenied(table, column))
+            {
+                lines.Add($"{table}.{column}: (not readable)");
+                continue;
+            }
             var quoted = Quote(column);
             var result = Run($"SELECT DISTINCT {quoted} FROM (SELECT {quoted} FROM {Quote(table)} LIMIT 10000) WHERE {quoted} IS NOT NULL LIMIT 3",
                 TimeSpan.FromSeconds(5), maxRows: 3);

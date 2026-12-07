@@ -208,6 +208,7 @@ public sealed partial class SqlAgent
         return result.Outcome switch
         {
             QueryOutcome.Error => $"SQLite error: {result.Error}",
+            QueryOutcome.Refused => $"The query was refused: {result.Error}",
             QueryOutcome.TimedOut => $"The query was stopped after {CheckLimit.TotalSeconds:0} seconds.",
             _ when result.Rows.Count == 0 => "The query returned no rows.",
             _ => null,

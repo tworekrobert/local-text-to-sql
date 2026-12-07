@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.user
+
+# BIRD is CC BY-SA 4.0 and large; everyone downloads it themselves
+data/*
+!data/.gitkeep
+
+# only the runs behind the published tables are committed
+runs/*
+!runs/final/

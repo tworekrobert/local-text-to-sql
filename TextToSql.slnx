@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TextToSql/TextToSql.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TextToSql.Tests/TextToSql.Tests.csproj" />
+  </Folder>
+</Solution>

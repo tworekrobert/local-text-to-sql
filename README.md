@@ -175,10 +175,10 @@ Other options: `--no-hints`, `--seed` (R4), `--thinking on|off` for reasoning mo
 The run files behind every number in this README are in `runs/final/`. Each has a header with the model digest, Ollama version, prompt hash and settings, and one line per question with the SQL, verdict, timing and the model's full reply.
 
 ```bash
-dotnet run --project src/Bench -c Release -- report runs/final/*.jsonl
+dotnet run --project src/Bench -c Release -- report
 ```
 
-That needs no GPU and no model, only the .NET SDK. Rescoring the predictions themselves (`verify` with run files, or `tests/parity`) needs the BIRD data.
+In a fresh clone `runs/` holds only these files, so the report comes out the same as the tables above. That needs no GPU and no model, only the .NET SDK. Rescoring the predictions themselves (`verify` with run files, or `tests/parity`) needs the BIRD data.
 
 ---
 

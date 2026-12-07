@@ -16,6 +16,7 @@ A **C# / .NET 10** agent that turns a question into SQLite with a 14B model serv
 
 <br />
 
+<a href="#screenshots">Screenshots</a> |
 <a href="#results">Results</a> |
 <a href="#how-it-was-measured">Measurement</a> |
 <a href="#the-ladder">Ladder</a> |
@@ -41,6 +42,27 @@ A **C# / .NET 10** agent that turns a question into SQLite with a 14B model serv
     <td><strong>Scope</strong><br />Not a leaderboard entry. Leaderboard systems use far bigger models. This is a measured study on hardware a developer owns, with every number backed by a committed run file.</td>
   </tr>
 </table>
+
+---
+
+## Screenshots
+
+Both come from real runs on the machine described under [How it was measured](#how-it-was-measured).
+
+### Report
+
+`bench report` over the run files in `runs/final`: the full-set ladder and what each step is worth.
+
+![Results table and step comparison from runs/report.md](docs/screenshots/results-report.png)
+
+<details>
+<summary><strong>Summary of one run, and two questions with <code>ask</code></strong></summary>
+
+The second question has the administrator email columns on the deny-list, so the model's query is refused.
+
+![Terminal: bench summary and two bench ask questions](docs/screenshots/terminal-run.png)
+
+</details>
 
 ---
 
@@ -302,6 +324,7 @@ local-text-to-sql/
 |-- prompts/            # versioned prompt files, embedded in the build
 |-- sets/               # question id lists
 |-- runs/final/         # the run files behind this README
+|-- docs/screenshots/
 |-- data/               # BIRD download, not committed
 |-- get-data.ps1
 |-- TextToSql.slnx

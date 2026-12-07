@@ -1,0 +1,51 @@
+using TextToSql;
+
+namespace Bench;
+
+/// <summary>One question against one database: prints the SQL and the first rows.</summary>
+public static class AskCommand
+{
+    private const int ShownRows = 20;
+
+    public static async Task<int> RunAsync(string[] args, CancellationToken ct)
+    {
+        var options = new Options(args);
+        var question = options.Positional.Count == 1 ? options.Positional[0] : throw new UsageException("ask takes one question, in quotes.");
+        var dbId = options.Required("db");
+        var hint = options.Get("hint");
+        var rung = Setup.Rung(options.Get("rung", "R3"));
+        var model = Setup.Model(options);
+        var databases = options.Get("databases", "data");
+        options.RejectUnknown();
+
+        var path = Directory.EnumerateFiles(databases, dbId + ".sqlite", SearchOption.AllDirectories)
+            .FirstOrDefault(p => !p.Contains("__MACOSX", StringComparison.Ordinal))
+            ?? throw new FileNotFoundException($"No {dbId}.sqlite under {databases}.");
+
+        using var database = new ReadOnlyDatabase(path);
+        var agent = new SqlAgent(model, rung);
+        var attempt = await agent.WriteSqlAsync(dbId, database, question, hint, ct);
+
+        if (attempt.Sql is null)
+        {
+            Console.WriteLine("The model's reply had no SQL in it:");
+            Console.WriteLine(attempt.Reply);
+            return 1;
+        }
+
+        Console.WriteLine(attempt.Sql);
+        Console.WriteLine();
+
+        var result = database.Run(attempt.Sql, TimeSpan.FromSeconds(10), ShownRows);
+        if (result.Outcome != QueryOutcome.Rows)
+        {
+            Console.WriteLine(result.Error);
+            return 1;
+        }
+        Table.Print(result.Columns, result.Rows);
+        Console.WriteLine(result.Cut ? $"first {ShownRows} rows, more not shown" : $"{result.Rows.Count} rows");
+        var tables = attempt.Tables is null ? "" : $", tables picked: {string.Join(", ", attempt.Tables)}";
+        Console.WriteLine($"{rung}: {attempt.ModelCalls} model calls, {attempt.ModelTime.TotalSeconds:0.0} s, {attempt.Repairs} repairs{tables}");
+        return 0;
+    }
+}

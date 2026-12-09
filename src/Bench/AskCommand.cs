@@ -40,7 +40,7 @@ public static class AskCommand
         Console.WriteLine(attempt.Sql);
         Console.WriteLine();
 
-        var result = database.Run(attempt.Sql, TimeSpan.FromSeconds(10), ShownRows);
+        var result = database.Run(attempt.Sql, SqlAgent.CheckLimit, ShownRows);
         if (result.Outcome != QueryOutcome.Rows)
         {
             Console.WriteLine(result.Error);

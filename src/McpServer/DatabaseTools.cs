@@ -63,7 +63,8 @@ public sealed class DatabaseTools
             {
                 return "The model did not write a query for this question.";
             }
-            return $"{attempt.Sql}\n\n{Rows(workspace.Database.Run(attempt.Sql, QueryLimit, ShownRows))}";
+            // From R3 up the agent has already run this query under CheckLimit; a shorter limit here could stop an answer it accepted.
+            return $"{attempt.Sql}\n\n{Rows(workspace.Database.Run(attempt.Sql, SqlAgent.CheckLimit, ShownRows), SqlAgent.CheckLimit)}";
         }, ct);
 
     [McpServerTool(Name = "run_query", ReadOnly = true), Description(
@@ -72,12 +73,12 @@ public sealed class DatabaseTools
         Workspace workspace,
         [Description("A single SQLite SELECT statement.")] string sql,
         CancellationToken ct) =>
-        workspace.TakeTurnAsync(() => Task.FromResult(Rows(workspace.Database.Run(sql, QueryLimit, ShownRows))), ct);
+        workspace.TakeTurnAsync(() => Task.FromResult(Rows(workspace.Database.Run(sql, QueryLimit, ShownRows), QueryLimit)), ct);
 
-    private static string Rows(QueryResult result) => result.Outcome switch
+    private static string Rows(QueryResult result, TimeSpan limit) => result.Outcome switch
     {
         QueryOutcome.Refused => $"Refused: {result.Error}",
-        QueryOutcome.TimedOut => $"Stopped: the query ran longer than {QueryLimit.TotalSeconds:0} seconds.",
+        QueryOutcome.TimedOut => $"Stopped: the query ran longer than {limit.TotalSeconds:0} seconds.",
         QueryOutcome.Error => $"SQLite error: {result.Error}",
         _ => TextTable.Format(result.Columns, result.Rows)
              + (result.Cut ? $"first {ShownRows} rows, more not shown" : $"{result.Rows.Count} rows"),

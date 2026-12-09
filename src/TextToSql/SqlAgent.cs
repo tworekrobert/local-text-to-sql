@@ -40,7 +40,8 @@ public sealed partial class SqlAgent
     public const float SampleTemperature = 0.7f;
     private const int MaxRepairs = 2;
     private const int VoteRowLimit = 10_000;
-    private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(30);
+    /// <summary>How long a query may run when the agent checks it. Showing the answer should allow the same.</summary>
+    public static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(30);
 
     private readonly LocalModel model;
     private readonly Rung rung;

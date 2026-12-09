@@ -34,8 +34,16 @@ public sealed class Workspace : IDisposable
         SqlAgent? agent = null;
         if (settings["model"] is { } tag)
         {
-            var endpoint = new Uri(settings["ollama"] ?? "http://localhost:11434");
-            var rung = Enum.Parse<Rung>(settings["rung"] ?? "R3", ignoreCase: true);
+            var url = settings["ollama"] ?? "http://localhost:11434";
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var endpoint))
+            {
+                throw new ArgumentException($"--ollama is not a URL: {url}");
+            }
+            var name = settings["rung"] ?? "R3";
+            if (!Enum.TryParse<Rung>(name, ignoreCase: true, out var rung) || !Enum.IsDefined(rung))
+            {
+                throw new ArgumentException($"Unknown rung {name}. Built: {string.Join(", ", Enum.GetNames<Rung>())}.");
+            }
             agent = new SqlAgent(new LocalModel(endpoint, tag, 8192, 1024, thinking: null), rung);
         }
         return new Workspace(Path.GetFileNameWithoutExtension(path), database, agent);

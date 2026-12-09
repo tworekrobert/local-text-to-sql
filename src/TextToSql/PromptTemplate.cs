@@ -14,7 +14,9 @@ public sealed partial class PromptTemplate
     public PromptTemplate(string name, string text)
     {
         Name = name;
-        this.text = text;
+        // A Windows checkout can turn the prompt files' \n into \r\n. The model would then see other
+        // bytes and the hash would stop matching the committed run files, so both use \n.
+        this.text = text = text.ReplaceLineEndings("\n");
         gaps = Gap().Matches(text).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
         Hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
     }

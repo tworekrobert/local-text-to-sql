@@ -24,7 +24,7 @@ Console.CancelKeyPress += (_, e) =>
 {
     e.Cancel = true;
     stop.Cancel();
-    Console.Error.WriteLine("Stopping after the current question. Run the same command again to continue.");
+    Console.Error.WriteLine("Stopping now. Run the same command again to continue from the last finished question.");
 };
 
 try

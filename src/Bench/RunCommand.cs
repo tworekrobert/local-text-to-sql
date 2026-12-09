@@ -11,7 +11,8 @@ public static class RunCommand
     {
         var options = new Options(args, "no-hints");
         var setPath = options.Required("set");
-        var rung = options.Get("rung", "R0");
+        // Parsed right away so "r3" or "3" is filed and reported as R3, like every other R3 run.
+        var ladder = Setup.Rung(options.Get("rung", "R0"));
         var hints = !options.Flag("no-hints");
         var model = Setup.Model(options);
         var dataset = Setup.Dataset(options);
@@ -19,19 +20,18 @@ public static class RunCommand
         var backup = options.Get("backup");
         var seed = options.Int("seed", 1);
         options.RejectUnknown();
-        var ladder = Setup.Rung(rung);
 
         var setName = Path.GetFileNameWithoutExtension(setPath);
         var questions = dataset.Select(Setup.ReadSet(setPath));
         var agent = new SqlAgent(model, ladder, seed);
-        output ??= Path.Combine("runs", $"{setName}.{rung}.{model.Tag.Replace(':', '-').Replace('/', '-')}{(hints ? "" : ".nohints")}{(ladder >= Rung.R4 && seed != 1 ? $".seed{seed}" : "")}.jsonl");
+        output ??= Path.Combine("runs", $"{setName}.{ladder}.{model.Tag.Replace(':', '-').Replace('/', '-')}{(hints ? "" : ".nohints")}{(ladder >= Rung.R4 && seed != 1 ? $".seed{seed}" : "")}.jsonl");
 
         var header = new JsonObject
         {
             ["set"] = setName,
             ["set_size"] = questions.Count,
             ["questions_file"] = Path.GetFileName(options.Get("questions", "data/dev_20251106.json")),
-            ["rung"] = rung,
+            ["rung"] = ladder.ToString(),
             ["hints"] = hints,
             ["model"] = model.Tag,
             ["digest"] = await model.DigestAsync(ct),

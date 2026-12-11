@@ -106,7 +106,7 @@ A second model, qwen3:14b with thinking on, was run at R0 on the 300-question de
 | Databases | The 11 dev databases from BIRD's Mini-Dev download (`minidev_0703`). Every reference query runs on them except q1131, which does not finish in 30 seconds on any SQLite version tried and therefore counts as wrong for every rung |
 | Scoring | A prediction is correct when the set of rows it returns equals the set the reference returns, with one 30-second budget for both queries. This is BIRD's `evaluation.py` (pinned at DAMO-ConvAI `dec31ae`), and the C# scorer agreed with it on 300 of 300 predictions (`tests/parity`) |
 | Models | `qwen2.5-coder:14b` (digest `9ec8897f`), `qwen3:14b` (digest `bdbd181c`), both Apache 2.0, as the Ollama library ships them |
-| Settings | Temperature 0, context 8,192 tokens, at most 1,024 tokens per reply. R4 draws its four extra candidates at temperature 0.7 with seeds `seed+1` to `seed+4` |
+| Settings | Temperature 0, context 8,192 tokens, at most 1,024 tokens per reply. qwen3:14b with thinking on ran with 16,384 and 8,192, so its thinking had room. R4 draws its four extra candidates at temperature 0.7 with seeds `seed+1` to `seed+4` |
 | Runtime | Ollama 0.40.21 on Windows, one RTX 4070 Ti SUPER 16 GB, Ryzen 7 7800X3D, 32 GB RAM. The whole model sits in GPU memory for every run |
 | SQLite | Microsoft.Data.Sqlite 11 bundles SQLite 3.53, which differs from the build BIRD's references were written on in two ways. Double-quoted strings are allowed again (one reference uses them), and the co-routine optimisation is switched off (two references went from about a second to past the 30-second limit). Both changes are made per connection in `ReadOnlyDatabase` |
 

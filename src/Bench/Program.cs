@@ -22,9 +22,16 @@ const string usage = """
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
+    // Only run and ask watch the token. Anything else (verify takes minutes) has to be let go.
+    if (args.FirstOrDefault() is not ("run" or "ask"))
+    {
+        return;
+    }
     e.Cancel = true;
     stop.Cancel();
-    Console.Error.WriteLine("Stopping now. Run the same command again to continue from the last finished question.");
+    Console.Error.WriteLine(args[0] == "run"
+        ? "Stopping now. Run the same command again to continue from the last finished question."
+        : "Stopping now.");
 };
 
 try

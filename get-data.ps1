@@ -26,7 +26,8 @@ if (-not (Get-ChildItem $databases -Recurse -Filter *.sqlite -ErrorAction Silent
         curl.exe -L --fail -o $zip 'https://drive.usercontent.google.com/download?id=13VLWIwpw5E3d5DUkMvzw7hvHE67a4XkG&export=download&confirm=t'
         if ($LASTEXITCODE -ne 0) { throw 'Download failed.' }
     }
-    $head = [System.IO.File]::ReadAllBytes($zip)[0..1]
+    $stream = [System.IO.File]::OpenRead($zip)
+    try { $head = @($stream.ReadByte(), $stream.ReadByte()) } finally { $stream.Dispose() }
     if ($head[0] -ne 0x50 -or $head[1] -ne 0x4B) {
         throw "$zip is not a zip file. Google Drive may have sent a web page instead; download it in a browser into data\ and run again."
     }

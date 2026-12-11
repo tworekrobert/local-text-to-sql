@@ -58,7 +58,16 @@ public sealed class DatabaseTools
             {
                 return "This server was started without --model, so it cannot write SQL. Use run_query with your own query.";
             }
-            var attempt = await workspace.Agent.WriteSqlAsync(workspace.Name, workspace.Database, question, hint, ct);
+            Attempt attempt;
+            try
+            {
+                attempt = await workspace.Agent.WriteSqlAsync(workspace.Name, workspace.Database, question, hint, ct);
+            }
+            catch (HttpRequestException ex)
+            {
+                // Left to the SDK, the caller would only see "An error occurred invoking 'ask'."
+                return $"Ollama did not answer ({ex.Message}). Is it running? Try: ollama serve";
+            }
             if (attempt.Sql is null)
             {
                 return "The model did not write a query for this question.";

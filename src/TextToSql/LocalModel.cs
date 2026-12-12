@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using OllamaSharp.Models;
@@ -88,7 +89,16 @@ public sealed class LocalModel
         }
 
         var clock = Stopwatch.StartNew();
-        var response = await chat.GetResponseAsync(conversation, options, ct);
+        ChatResponse response;
+        try
+        {
+            response = await chat.GetResponseAsync(conversation, options, ct);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // Ollama answers 404 for a model it does not have, and the exception keeps only the status code.
+            throw new InvalidOperationException($"Model {Tag} is not pulled. Run: ollama pull {Tag}", ex);
+        }
         return new ModelReply(response.Text, clock.Elapsed, response.Usage?.InputTokenCount, response.Usage?.OutputTokenCount);
     }
 }

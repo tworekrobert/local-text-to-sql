@@ -68,6 +68,11 @@ public sealed class DatabaseTools
                 // Left to the SDK, the caller would only see "An error occurred invoking 'ask'."
                 return $"Ollama did not answer ({ex.Message}). Is it running? Try: ollama serve";
             }
+            catch (InvalidOperationException ex)
+            {
+                // The model named with --model is not pulled.
+                return ex.Message;
+            }
             if (attempt.Sql is null)
             {
                 return "The model did not write a query for this question.";

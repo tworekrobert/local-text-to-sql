@@ -306,7 +306,7 @@ The last one shows the repair loop meeting the guard: the model tried `AdmEmail1
 dotnet test
 ```
 
-100 tests: the scorer against hand-checked cases, the SQLite switches, the run file format and resuming, the statistics, the SQL extractor, the agent with a scripted chat client in place of Ollama, and the red-team suite. None of them needs a model or the BIRD data. GitHub Actions runs build and tests on every push.
+101 tests: the scorer against hand-checked cases, the SQLite switches, the run file format and resuming, the statistics, the SQL extractor, the agent with a scripted chat client in place of Ollama, and the red-team suite. None of them needs a model or the BIRD data. GitHub Actions runs build and tests on every push.
 
 `tests/parity/compare_with_bird.py` checks the C# scorer against BIRD's `evaluation.py` itself, prediction by prediction, on a run file (needs Python, `func_timeout` and the data).
 

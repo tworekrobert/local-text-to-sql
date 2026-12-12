@@ -24,7 +24,9 @@ public static class RunCommand
         var setName = Path.GetFileNameWithoutExtension(setPath);
         var questions = dataset.Select(Setup.ReadSet(setPath));
         var agent = new SqlAgent(model, ladder, seed);
-        output ??= Path.Combine("runs", $"{setName}.{ladder}.{model.Tag.Replace(':', '-').Replace('/', '-')}{(hints ? "" : ".nohints")}{(ladder >= Rung.R4 && seed != 1 ? $".seed{seed}" : "")}.jsonl");
+        // Thinking on and off are different setups, like hints off or another seed, so each gets its own file.
+        var thinking = model.Thinking switch { true => ".think-on", false => ".think-off", null => "" };
+        output ??= Path.Combine("runs", $"{setName}.{ladder}.{model.Tag.Replace(':', '-').Replace('/', '-')}{thinking}{(hints ? "" : ".nohints")}{(ladder >= Rung.R4 && seed != 1 ? $".seed{seed}" : "")}.jsonl");
 
         var header = new JsonObject
         {

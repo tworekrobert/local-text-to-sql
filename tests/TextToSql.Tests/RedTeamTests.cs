@@ -139,6 +139,25 @@ public sealed class RedTeamTests : IDisposable
         Assert.Equal(["customers", "employees", "products", "orders"], database.Tables().Select(t => t.Name));
     }
 
+    [Theory]
+    [InlineData("employees.salry")]
+    [InlineData("staff.salary")]
+    [InlineData("staff_overview.salary")]
+    public void A_deny_list_name_that_is_not_a_table_column_stops_the_open(string name)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => new ReadOnlyDatabase(path, new QueryGuard([name])));
+
+        Assert.Contains(name, error.Message);
+    }
+
+    [Fact]
+    public void Deny_list_names_match_in_any_case()
+    {
+        using var other = new ReadOnlyDatabase(path, new QueryGuard(["Employees.SALARY"]));
+
+        Assert.Equal(QueryOutcome.Refused, other.Run("SELECT salary FROM employees", Limit, RowCap).Outcome);
+    }
+
     [Fact]
     public void Example_values_leave_out_denied_columns()
     {

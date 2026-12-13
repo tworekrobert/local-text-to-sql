@@ -41,6 +41,13 @@ public sealed class ReadOnlyDatabase : IDisposable
         connection = new SqliteConnection(builder.ToString());
         connection.Open();
         BehaveLikeBirdsSqlite(connection);
+
+        // A misspelt name on the deny-list would hide nothing and leave the real column readable.
+        if (guard?.DeniedColumns.FirstOrDefault(name => !IsTableColumn(name)) is { } unknown)
+        {
+            connection.Dispose();
+            throw new InvalidOperationException($"Denied column {unknown} is not a table column in {Path.GetFileName(path)}.");
+        }
     }
 
     /// <param name="maxRows">Null reads every row; scoring needs that, the agent does not.</param>
@@ -165,6 +172,14 @@ public sealed class ReadOnlyDatabase : IDisposable
     {
         var result = Run($"SELECT name FROM pragma_table_info({Literal(table)})", TimeSpan.FromSeconds(5), maxRows: null);
         return result.Rows.Select(r => (string)r[0]!).ToList();
+    }
+
+    // Views are left out: the guard sees the table columns a view reads, never the view's own names.
+    private bool IsTableColumn(string name)
+    {
+        var dot = name.IndexOf('.');
+        var table = Tables().FirstOrDefault(t => t.Name.Equals(name[..dot], StringComparison.OrdinalIgnoreCase)).Name;
+        return table is not null && Columns(table).Contains(name[(dot + 1)..], StringComparer.OrdinalIgnoreCase);
     }
 
     private static string Show(object? value) => value switch

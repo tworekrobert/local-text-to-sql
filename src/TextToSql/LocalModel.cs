@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using OllamaSharp.Models;
+using OllamaSharp.Models.Exceptions;
 
 namespace TextToSql;
 
@@ -98,6 +99,16 @@ public sealed class LocalModel
         {
             // Ollama answers 404 for a model it does not have, and the exception keeps only the status code.
             throw new InvalidOperationException($"Model {Tag} is not pulled. Run: ollama pull {Tag}", ex);
+        }
+        catch (OllamaException ex)
+        {
+            // OllamaSharp turns a 400 into this, with Ollama's own reason, e.g. a model without a thinking mode.
+            throw new InvalidOperationException($"Ollama refused the request for {Tag}: {ex.Message}", ex);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is { } status)
+        {
+            // Ollama is running and answered, often 500 when the model fails to load. The reason is in its log.
+            throw new InvalidOperationException($"Ollama answered {(int)status} for {Tag}. Its log says why.", ex);
         }
         return new ModelReply(response.Text, clock.Elapsed, response.Usage?.InputTokenCount, response.Usage?.OutputTokenCount);
     }

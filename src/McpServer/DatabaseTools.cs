@@ -70,8 +70,13 @@ public sealed class DatabaseTools
             }
             catch (InvalidOperationException ex)
             {
-                // The model named with --model is not pulled.
+                // The model named with --model is not pulled, or Ollama refused the request.
                 return ex.Message;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // Not the caller cancelling: the HTTP client gave up waiting for the model.
+                return $"The model took longer than {LocalModel.CallLimit.TotalMinutes:0} minutes and was stopped.";
             }
             if (attempt.Sql is null)
             {

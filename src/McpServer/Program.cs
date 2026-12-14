@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 // text-to-sql-mcp --db <file.sqlite> [--model <tag>] [--deny table.column,...] [--rung R3] [--ollama <url>]
+//                 [--context 8192] [--reply-limit 1024] [--thinking on|off]
 var builder = Host.CreateApplicationBuilder(args);
 
 // Standard output carries the protocol, so every log line goes to standard error, and only

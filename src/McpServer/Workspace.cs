@@ -44,10 +44,26 @@ public sealed class Workspace : IDisposable
             {
                 throw new ArgumentException($"Unknown rung {name}. Built: {string.Join(", ", Enum.GetNames<Rung>())}.");
             }
-            agent = new SqlAgent(new LocalModel(endpoint, tag, 8192, 1024, thinking: null), rung);
+            // A thinking model such as qwen3:14b needs more room than the defaults, as in the bench.
+            bool? thinking = settings["thinking"] switch
+            {
+                null => null,
+                "on" => true,
+                "off" => false,
+                var other => throw new ArgumentException($"--thinking takes on or off, got {other}."),
+            };
+            var model = new LocalModel(endpoint, tag, Number(settings, "context", 8192), Number(settings, "reply-limit", 1024), thinking);
+            agent = new SqlAgent(model, rung);
         }
         return new Workspace(Path.GetFileNameWithoutExtension(path), database, agent);
     }
+
+    private static int Number(IConfiguration settings, string name, int fallback) => settings[name] switch
+    {
+        null => fallback,
+        var text when int.TryParse(text, out var value) && value > 0 => value,
+        var text => throw new ArgumentException($"--{name} must be a positive whole number, got {text}."),
+    };
 
     public async Task<T> TakeTurnAsync<T>(Func<Task<T>> work, CancellationToken ct)
     {

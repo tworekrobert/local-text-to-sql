@@ -251,7 +251,7 @@ dotnet build -c Release
 }
 ```
 
-Without `--model` the server still answers `list_tables`, `describe_table` and `run_query`, and `ask` says it has no model. `--rung` and `--ollama` work as in the bench.
+Without `--model` the server still answers `list_tables`, `describe_table` and `run_query`, and `ask` says it has no model. `--rung`, `--ollama`, `--context`, `--reply-limit` and `--thinking` work as in the bench, so a thinking model like qwen3:14b can get the room it needs (`--context 16384 --reply-limit 8192`).
 
 From a session against `california_schools` with the three administrator email columns denied:
 

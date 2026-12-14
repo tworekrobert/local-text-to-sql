@@ -200,7 +200,7 @@ The run files behind every number in this README are in `runs/final/`. Each has 
 dotnet run --project src/Bench -c Release -- report
 ```
 
-In a fresh clone `runs/` holds only these files, so the report comes out the same as the tables above. That needs no GPU and no model, only the .NET SDK. Rescoring the predictions themselves (`verify` with run files, or `tests/parity`) needs the BIRD data.
+In a fresh clone `runs/` holds only these files, so the report comes out the same as the tables above. That needs no GPU and no model, only the .NET SDK. Rescoring the predictions themselves needs the BIRD data: `tests/parity` scores a run file again with BIRD's own `evaluation.py`, and `verify` with run files only checks that the guard lets every prediction through.
 
 ---
 

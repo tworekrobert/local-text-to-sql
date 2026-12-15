@@ -1,4 +1,5 @@
 using McpServer;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -12,11 +13,22 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
+// Settings come from the command line only. The host's own configuration also reads environment
+// variables and appsettings.json, so a stray DENY or MODEL variable could change what the server hides.
+var settings = new ConfigurationBuilder().AddCommandLine(args).Build();
+
+// A misspelt option would be dropped in silence: --denied instead of --deny leaves every column readable.
+if (settings.GetChildren().Select(child => child.Key).FirstOrDefault(key => !Workspace.Options.Contains(key)) is { } unknown)
+{
+    Console.Error.WriteLine($"Unknown option: --{unknown}");
+    return 1;
+}
+
 // Opened before the server starts, so a wrong --db path stops it with a clear message right away.
 Workspace workspace;
 try
 {
-    workspace = Workspace.Open(builder.Configuration);
+    workspace = Workspace.Open(settings);
 }
 catch (Exception ex) when (ex is InvalidOperationException or FileNotFoundException or ArgumentException)
 {

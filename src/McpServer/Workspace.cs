@@ -9,6 +9,12 @@ namespace McpServer;
 /// </summary>
 public sealed class Workspace : IDisposable
 {
+    /// <summary>The options Open reads; anything else on the command line stops the server.</summary>
+    public static readonly IReadOnlySet<string> Options = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "db", "deny", "model", "rung", "ollama", "context", "reply-limit", "thinking",
+    };
+
     private readonly SemaphoreSlim turn = new(1, 1);
 
     private Workspace(string name, ReadOnlyDatabase database, SqlAgent? agent)

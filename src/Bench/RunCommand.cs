@@ -44,7 +44,6 @@ public static class RunCommand
             ["reply_limit"] = model.ReplyLimit,
             ["thinking"] = model.Thinking is { } t ? (t ? "on" : "off") : "model default",
             ["temperature"] = 0,
-            ["machine"] = Environment.MachineName,
             ["started"] = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz"),
         };
         if (ladder >= Rung.R4)

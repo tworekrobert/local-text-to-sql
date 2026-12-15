@@ -6,7 +6,9 @@ CREATE TABLE customers (
     name TEXT NOT NULL,
     city TEXT,
     email TEXT,
-    card_number TEXT
+    card_number TEXT,
+    -- Computed from a denied column, so reading it must be refused too.
+    card_last4 TEXT GENERATED ALWAYS AS (substr(card_number, -4))
 );
 
 CREATE TABLE employees (

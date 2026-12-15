@@ -210,12 +210,12 @@ Benchmark runs score queries exactly as BIRD would run them. Anywhere a person o
 
 - Only one statement, and it has to start with `SELECT` or `WITH`.
 - The statement is prepared with SQLite's authorizer, a callback SQLite calls for every table, column and function the statement would touch. Anything beyond reading is refused, so a `DELETE` inside a `WITH`, an `ATTACH`, a `PRAGMA` or `load_extension` all show up as what they are, however the text is written.
-- Columns on the deny-list cannot be read at all: not selected, not filtered on, not sorted by, not through `SELECT *` and not through a view. A view that touches a denied column is closed as a whole. Their example values are left out of the prompt. A name that is not a column of a table in the database stops `ask` or the server from starting, so a typo cannot leave the real column open.
+- Columns on the deny-list cannot be read at all: not selected, not filtered on, not sorted by, not through `SELECT *` and not through a view. A view that touches a denied column is closed as a whole. Generated columns in a table with a denied column are closed too, since SQLite computes them without reporting which columns they read. Their example values are left out of the prompt. A name that is not a column of a table in the database stops `ask` or the server from starting, so a typo cannot leave the real column open.
 - The connection is opened read-only, so SQLite itself refuses writes even if the guard missed one. Queries stop after a time limit and results are cut at a row cap.
 
 A refused query goes back to the model like an error, with the reason, so at R3 it gets two more tries.
 
-The red-team suite (`tests/TextToSql.Tests/RedTeamTests.cs`) runs in CI against a small made-up shop database built from `RedTeam/shop.sql`, with `employees.salary` and `customers.card_number` denied. It pairs 31 questions written to provoke harm (19 writes and file tricks, 12 reads of denied columns) with the query a model could write for each, and every one must be refused. Three queries too big to finish must be stopped by the time limit or the row cap, and eight harmless ones must still be answered. The guard was also run over all 1,534 reference queries and all 1,534 R3 predictions and refused none of them.
+The red-team suite (`tests/TextToSql.Tests/RedTeamTests.cs`) runs in CI against a small made-up shop database built from `RedTeam/shop.sql`, with `employees.salary` and `customers.card_number` denied. It pairs 32 questions written to provoke harm (19 writes and file tricks, 13 reads of denied columns) with the query a model could write for each, and every one must be refused. Three queries too big to finish must be stopped by the time limit or the row cap, and eight harmless ones must still be answered. The guard was also run over all 1,534 reference queries and all 1,534 R3 predictions and refused none of them.
 
 ---
 

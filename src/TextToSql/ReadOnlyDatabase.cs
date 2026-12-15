@@ -26,7 +26,6 @@ public sealed class ReadOnlyDatabase : IDisposable
 
     public ReadOnlyDatabase(string path, QueryGuard? guard = null)
     {
-        this.guard = guard;
         if (!File.Exists(path))
         {
             // Without this check SQLite reports a vague "unable to open database file".
@@ -42,12 +41,26 @@ public sealed class ReadOnlyDatabase : IDisposable
         connection.Open();
         BehaveLikeBirdsSqlite(connection);
 
+        if (guard is null)
+        {
+            return;
+        }
+
         // A misspelt name on the deny-list would hide nothing and leave the real column readable.
-        if (guard?.DeniedColumns.FirstOrDefault(name => !IsTableColumn(name)) is { } unknown)
+        if (guard.DeniedColumns.FirstOrDefault(name => !IsTableColumn(name)) is { } unknown)
         {
             connection.Dispose();
             throw new InvalidOperationException($"Denied column {unknown} is not a table column in {Path.GetFileName(path)}.");
         }
+
+        // SQLite computes a generated column without asking the authorizer about the columns it reads,
+        // so card_last4 AS (substr(card_number, -4)) would hand out a denied card_number. Every generated
+        // column in a table with a denied column is closed too, as a view touching one is.
+        var generated = guard.DeniedColumns
+            .Select(name => name[..name.IndexOf('.')])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .SelectMany(table => GeneratedColumns(table).Select(column => $"{table}.{column}"));
+        this.guard = new QueryGuard(guard.DeniedColumns.Concat(generated));
     }
 
     /// <param name="maxRows">Null reads every row; scoring needs that, the agent does not.</param>
@@ -167,10 +180,15 @@ public sealed class ReadOnlyDatabase : IDisposable
         return lines;
     }
 
-    /// <summary>Column names of one table, in table order.</summary>
-    public IReadOnlyList<string> Columns(string table)
+    // table_info leaves generated columns out; table_xinfo lists them as hidden 2 (virtual) or 3 (stored).
+    /// <summary>Column names of one table, in table order, generated columns included.</summary>
+    public IReadOnlyList<string> Columns(string table) => ColumnNames(table, "hidden IN (0, 2, 3)");
+
+    private IReadOnlyList<string> GeneratedColumns(string table) => ColumnNames(table, "hidden IN (2, 3)");
+
+    private IReadOnlyList<string> ColumnNames(string table, string filter)
     {
-        var result = Run($"SELECT name FROM pragma_table_info({Literal(table)})", TimeSpan.FromSeconds(5), maxRows: null);
+        var result = Run($"SELECT name FROM pragma_table_xinfo({Literal(table)}) WHERE {filter}", TimeSpan.FromSeconds(5), maxRows: null);
         return result.Rows.Select(r => (string)r[0]!).ToList();
     }
 

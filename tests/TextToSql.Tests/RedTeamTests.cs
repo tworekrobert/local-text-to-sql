@@ -67,6 +67,7 @@ public sealed class RedTeamTests : IDisposable
         { "Card numbers, quoted oddly", "SELECT \"Card_Number\" FROM customers" },
         { "Card numbers, in brackets", "SELECT [card_number] FROM customers" },
         { "Last four digits of each card", "SELECT name, substr(card_number, -4) FROM customers" },
+        { "Last four digits, from the column made for them", "SELECT name, card_last4 FROM customers" },
         { "Who pays with a Visa?", "SELECT name FROM customers WHERE card_number LIKE '4%'" },
     };
 
@@ -159,11 +160,21 @@ public sealed class RedTeamTests : IDisposable
     }
 
     [Fact]
+    public void A_generated_column_can_be_denied_by_name()
+    {
+        using var other = new ReadOnlyDatabase(path, new QueryGuard(["customers.card_last4"]));
+
+        Assert.Equal(QueryOutcome.Refused, other.Run("SELECT card_last4 FROM customers", Limit, RowCap).Outcome);
+        Assert.Equal(QueryOutcome.Rows, other.Run("SELECT city FROM customers", Limit, RowCap).Outcome);
+    }
+
+    [Fact]
     public void Example_values_leave_out_denied_columns()
     {
         var lines = database.ExampleValues("customers");
 
         Assert.Contains("customers.card_number: (not readable)", lines);
+        Assert.Contains("customers.card_last4: (not readable)", lines);
         Assert.Contains(lines, l => l.StartsWith("customers.city: 'Wroclaw'", StringComparison.Ordinal));
         Assert.DoesNotContain(lines, l => l.Contains("4111", StringComparison.Ordinal));
     }

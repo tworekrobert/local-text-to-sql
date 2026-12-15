@@ -100,6 +100,6 @@ public sealed class DatabaseTools
         QueryOutcome.TimedOut => $"Stopped: the query ran longer than {limit.TotalSeconds:0} seconds.",
         QueryOutcome.Error => $"SQLite error: {result.Error}",
         _ => TextTable.Format(result.Columns, result.Rows)
-             + (result.Cut ? $"first {ShownRows} rows, more not shown" : $"{result.Rows.Count} rows"),
+             + (result.Cut ? $"first {ShownRows} rows, more not shown" : $"{result.Rows.Count} {(result.Rows.Count == 1 ? "row" : "rows")}"),
     };
 }

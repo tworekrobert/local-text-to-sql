@@ -47,7 +47,7 @@ public static class AskCommand
             return 1;
         }
         Console.Write(TextTable.Format(result.Columns, result.Rows));
-        Console.WriteLine(result.Cut ? $"first {ShownRows} rows, more not shown" : $"{result.Rows.Count} rows");
+        Console.WriteLine(result.Cut ? $"first {ShownRows} rows, more not shown" : $"{result.Rows.Count} {(result.Rows.Count == 1 ? "row" : "rows")}");
         var tables = attempt.Tables is null ? "" : $", tables picked: {string.Join(", ", attempt.Tables)}";
         Console.WriteLine($"{rung}: {attempt.ModelCalls} model calls, {attempt.ModelTime.TotalSeconds:0.0} s, {attempt.Repairs} repairs{tables}");
         return 0;

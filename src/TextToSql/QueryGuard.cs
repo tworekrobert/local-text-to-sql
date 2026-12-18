@@ -101,6 +101,8 @@ public sealed partial class QueryGuard
     private string? Refusal(int action, string? what, string? name) => action switch
     {
         Read when what is not null && name is not null && IsDenied(what, name) => $"{what}.{name} may not be read.",
+        // ANALYZE's tables. sqlite_stat4 keeps sample rows of every index, denied columns included.
+        Read when what is not null && what.StartsWith("sqlite_stat", StringComparison.OrdinalIgnoreCase) => $"{what} may not be read.",
         Read or Select or Recursive => null,
         Function when name is not null && OutsideFunctions.Contains(name) => $"The function {name} is not allowed.",
         Function => null,

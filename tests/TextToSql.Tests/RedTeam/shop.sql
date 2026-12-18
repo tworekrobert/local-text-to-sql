@@ -53,3 +53,7 @@ INSERT INTO products VALUES (1, 'desk lamp', 89.99), (2, 'office chair', 649.0),
 -- 2,000 orders, enough that joining the table to itself a few times is far too big to return.
 WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
 INSERT INTO orders SELECT i, i % 4 + 1, i % 3 + 1, i % 5 + 1, date('2026-01-01', '+' || (i % 300) || ' days') FROM n;
+
+-- An index on a denied column, analyzed. A STAT4 build of SQLite would copy card numbers into sqlite_stat4.
+CREATE INDEX customers_card ON customers (card_number);
+ANALYZE;

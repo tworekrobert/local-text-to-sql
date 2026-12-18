@@ -153,8 +153,10 @@ public static class ReportCommand
                 var seeds = upper.Samples ? group.Where(r => r.Setup == upper.Setup).ToList() : [upper];
                 var changes = seeds.Select(s => RunStats.Compare(rungs[i - 1].Answers, s.Answers)).ToList();
                 var change = changes[0];
-                var clear = changes.All(c => RunStats.IsClear(c, steady?.Flips));
-                md.AppendLine(Invariant($"| {rungs[i - 1].Rung} → {upper.Rung} | {change.Fixed} | {change.Broken} | {change.Net:+0;-0;0} | {Chance(change.ByChance)} | {(clear ? "clear" : "within noise")} |"));
+                // IsClear works both ways, so every seed also has to move the same way as the first.
+                var clear = changes.All(c => RunStats.IsClear(c, steady?.Flips) && Math.Sign(c.Net) == Math.Sign(change.Net));
+                var effect = !clear ? "within noise" : change.Net > 0 ? "clear" : "clearly worse";
+                md.AppendLine(Invariant($"| {rungs[i - 1].Rung} → {upper.Rung} | {change.Fixed} | {change.Broken} | {change.Net:+0;-0;0} | {Chance(change.ByChance)} | {effect} |"));
                 if (seeds.Count > 1)
                 {
                     seedLines.Add($"{rungs[i - 1].Rung} → {upper.Rung} with each seed: "

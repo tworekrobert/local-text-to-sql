@@ -54,8 +54,8 @@ public static class RunStats
     }
 
     /// <summary>
-    /// A change is clear when it is bigger than the wobble between two identical runs and the fixes
-    /// outweigh the breaks by more than chance would (fewer than 1 in 20).
+    /// A change is clear when it is bigger than the wobble between two identical runs and one side,
+    /// fixes or breaks, outweighs the other by more than chance would (fewer than 1 in 20).
     /// </summary>
     public static bool IsClear(Change change, int? noiseFlips) =>
         change.ByChance < 0.05 && (noiseFlips is null || Math.Abs(change.Net) > noiseFlips);

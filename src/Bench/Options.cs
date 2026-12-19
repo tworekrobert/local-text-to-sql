@@ -25,9 +25,10 @@ public sealed class Options
             {
                 throw new UsageException($"{arg} needs a value.");
             }
-            else
+            else if (!values.TryAdd(arg[2..], queue.Dequeue()))
             {
-                values[arg[2..]] = queue.Dequeue();
+                // Two --deny lists would leave the first one's columns readable.
+                throw new UsageException($"{arg} is given twice, and the second would replace the first. Give it once.");
             }
         }
     }

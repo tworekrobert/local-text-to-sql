@@ -15,11 +15,18 @@ builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
 // The configuration reader drops a word without dashes, and an option with no value after it, in
 // silence: --deny left at the end with its value forgotten would start a server that hides nothing.
+// A repeated option keeps only its last value, so a second --deny would undo the first.
+var given = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 for (var i = 0; i < args.Length; i++)
 {
     if (!args[i].StartsWith("--", StringComparison.Ordinal))
     {
         Console.Error.WriteLine($"Unexpected argument: {args[i]}");
+        return 1;
+    }
+    if (!given.Add(args[i][2..].Split('=')[0]))
+    {
+        Console.Error.WriteLine($"{args[i].Split('=')[0]} is given twice, and the second would replace the first. Give it once.");
         return 1;
     }
     if (!args[i].Contains('=') && ++i == args.Length)

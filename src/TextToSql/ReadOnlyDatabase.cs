@@ -59,7 +59,7 @@ public sealed class ReadOnlyDatabase : IDisposable
         // SELECT id FROM customers came back in card number order. Guarded connections read the table itself.
         if (guard.DeniedColumns.Count > 0)
         {
-            SwitchOff(connection, SqliteCoroutines | SqliteCoverIdxScan);
+            SwitchOff(connection, SqliteCoroutines);
         }
 
         // SQLite computes a generated column without asking the authorizer about the columns it reads,

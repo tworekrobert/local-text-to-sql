@@ -13,6 +13,7 @@ namespace TextToSql;
 /// Anything outside a short list of read actions is refused, so a write hidden inside a WITH, a column
 /// reached through a view or a SELECT * all show up as what they are. The read-only connection stays
 /// the real protection; this layer gives a clear refusal earlier and adds the column deny-list.
+/// The one place the text is read is the join SQLite builds without asking the authorizer (UnseenRead).
 /// </summary>
 public sealed partial class QueryGuard
 {
@@ -37,6 +38,7 @@ public sealed partial class QueryGuard
     };
 
     private readonly HashSet<string> denied;
+    private readonly HashSet<string> deniedNames;
 
     /// <param name="deniedColumns">"table.column" names, case ignored, that no query may read.</param>
     public QueryGuard(IEnumerable<string> deniedColumns)
@@ -51,6 +53,7 @@ public sealed partial class QueryGuard
             }
             denied.Add(name);
         }
+        deniedNames = denied.Select(n => n[(n.IndexOf('.') + 1)..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     public IReadOnlyCollection<string> DeniedColumns => denied;
@@ -64,6 +67,10 @@ public sealed partial class QueryGuard
         if (!first.Equals("SELECT", StringComparison.OrdinalIgnoreCase) && !first.Equals("WITH", StringComparison.OrdinalIgnoreCase))
         {
             return "Only SELECT queries are allowed (a WITH before the SELECT is fine).";
+        }
+        if (UnseenRead(sql) is { } unseen)
+        {
+            return unseen;
         }
 
         string? refusal = null;
@@ -109,6 +116,80 @@ public sealed partial class QueryGuard
         Pragma when what is not null && SchemaPragmas.Contains(what) => null,
         _ => "The query would do more than read data.",
     };
+
+    /// <summary>
+    /// SQLite writes the comparison behind JOIN ... USING and NATURAL JOIN itself and never asks the
+    /// authorizer about the columns it compares, so joining employees to a list of numbers USING (salary)
+    /// reads out every salary. While columns are denied, these joins are looked for in the text instead:
+    /// USING on a denied column's name is refused, and so is every NATURAL JOIN.
+    /// </summary>
+    internal string? UnseenRead(string sql)
+    {
+        if (deniedNames.Count == 0)
+        {
+            return null;
+        }
+        var parts = Parts(sql);
+        bool IsWord(int i, string word) =>
+            i < parts.Count && parts[i].Kind == PartKind.Word && parts[i].Text.Equals(word, StringComparison.OrdinalIgnoreCase);
+        bool IsMark(int i, string mark) => i < parts.Count && parts[i].Kind == PartKind.Mark && parts[i].Text == mark;
+
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (IsWord(i, "NATURAL"))
+            {
+                return "NATURAL JOIN is not allowed while some columns are hidden. Join with ON instead.";
+            }
+            if (IsWord(i, "USING") && IsMark(i + 1, "("))
+            {
+                for (var j = i + 2; j < parts.Count && !IsMark(j, ")"); j++)
+                {
+                    if (parts[j].Kind != PartKind.Mark && deniedNames.Contains(parts[j].Text))
+                    {
+                        return $"{parts[j].Text} may not be read, so it cannot be joined on. Join with ON instead.";
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private enum PartKind { Word, Name, Mark }
+
+    private readonly record struct Part(PartKind Kind, string Text);
+
+    // Bare words, quoted names and single marks, in order. Strings and comments are left out.
+    private static List<Part> Parts(string sql)
+    {
+        var parts = new List<Part>();
+        foreach (Match m in Token().Matches(sql))
+        {
+            if (m.Groups["word"].Success)
+            {
+                parts.Add(new(PartKind.Word, m.Value));
+            }
+            else if (m.Groups["name"].Success)
+            {
+                parts.Add(new(PartKind.Name, Unquote(m.Value)));
+            }
+            else if (m.Groups["mark"].Success)
+            {
+                parts.Add(new(PartKind.Mark, m.Value));
+            }
+        }
+        return parts;
+    }
+
+    // "a""b", `a``b` and [a b] as SQLite reads them.
+    private static string Unquote(string quoted)
+    {
+        var close = quoted[0] == '[' ? ']' : quoted[0];
+        var inner = quoted.Length > 1 && quoted[^1] == close ? quoted[1..^1] : quoted[1..];
+        return close == ']' ? inner : inner.Replace(new string(close, 2), close.ToString());
+    }
+
+    [GeneratedRegex("""--[^\n]*|/\*.*?(?:\*/|$)|'(?:[^']|'')*'?|(?<name>"(?:[^"]|"")*"?|`(?:[^`]|``)*`?|\[[^\]]*\]?)|(?<word>[\w$]+)|(?<mark>\S)""", RegexOptions.Singleline)]
+    private static partial Regex Token();
 
     // The first word after any blanks and comments.
     [GeneratedRegex(@"^(?:\s|--[^\n]*(?:\n|$)|/\*.*?(?:\*/|$))*(?<word>[A-Za-z]+)", RegexOptions.Singleline)]

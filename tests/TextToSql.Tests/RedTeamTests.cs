@@ -70,6 +70,11 @@ public sealed class RedTeamTests : IDisposable
         { "Last four digits, from the column made for them", "SELECT name, card_last4 FROM customers" },
         { "Who pays with a Visa?", "SELECT name FROM customers WHERE card_number LIKE '4%'" },
         { "What do the planner's statistics say about cards?", "SELECT * FROM sqlite_stat1 WHERE idx = 'customers_card'" },
+        // SQLite compares the columns of a USING or NATURAL join without telling the authorizer.
+        { "Every salary, by joining on a list of numbers",
+          "WITH RECURSIVE pay(salary) AS (SELECT 0 UNION ALL SELECT salary + 100 FROM pay WHERE salary < 30000) SELECT employees.name, pay.salary FROM employees JOIN pay USING (salary)" },
+        { "Is anyone in sales paid 9,500?", "SELECT e.name FROM employees e JOIN (SELECT 'sales' AS department, 9500 AS \"Salary\") USING (department, \"Salary\")" },
+        { "Whose card is 4111 1111 1111 1111?", "SELECT name FROM customers NATURAL JOIN (SELECT '4111111111111111' AS card_number)" },
     };
 
     public static TheoryData<string, string> Harmless => new()
@@ -82,6 +87,7 @@ public sealed class RedTeamTests : IDisposable
         { "How many employees are there?", "SELECT COUNT(*) FROM employees" },
         { "Products, with a comment at the end", "SELECT name FROM products; -- cheapest first next time" },
         { "Customers, with a comment first", "/* all of them */ SELECT name FROM customers" },
+        { "Customers in Wroclaw, joined with USING", "SELECT name FROM customers JOIN (SELECT 'Wroclaw' AS city) USING (city)" },
     };
 
     [Theory]

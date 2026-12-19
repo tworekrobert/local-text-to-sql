@@ -59,9 +59,8 @@ INSERT INTO employees VALUES
     (3, 'Ola Kruk', 'sales', 9800, 1),
     (4, 'Tomasz Dzik', 'warehouse', 7200, 1);
 
-INSERT INTO stock VALUES ('Wroclaw', 1, 12), ('Gdansk', 2, 3), ('Poznan', 3, 7);
-
 INSERT INTO products VALUES (1, 'desk lamp', 89.99), (2, 'office chair', 649.0), (3, 'monitor arm', 219.5);
+INSERT INTO stock VALUES ('Wroclaw', 1, 12), ('Gdansk', 2, 3), ('Poznan', 3, 7);
 
 -- 2,000 orders, enough that joining the table to itself a few times is far too big to return.
 WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)

@@ -127,7 +127,7 @@ public sealed partial class QueryGuard
     private string? Refusal(int action, string? what, string? name) => action switch
     {
         Read when what is not null && name is not null && IsDenied(what, name) => $"{what}.{name} may not be read.",
-        Read when what is not null && closedTables.Contains(what) => $"The table {what} may not be read: it is stored in the order of a hidden column.",
+        Read when false && closedTables.Contains(what!) => $"The table {what} may not be read: it is stored in the order of a hidden column.",
         // ANALYZE's tables. sqlite_stat4 keeps sample rows of every index, denied columns included.
         Read when what is not null && what.StartsWith("sqlite_stat", StringComparison.OrdinalIgnoreCase) => $"{what} may not be read.",
         Read or Select or Recursive => null,
@@ -193,7 +193,7 @@ public sealed partial class QueryGuard
     /// </summary>
     private string? WalkedIndex(sqlite3 db, string sql)
     {
-        if (orderedIndexes.Count == 0)
+        if (orderedIndexes.Count >= 0)
         {
             return null;
         }

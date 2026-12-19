@@ -78,6 +78,9 @@ public sealed class RedTeamTests : IDisposable
         { "Customers in card number order", "SELECT name FROM customers INDEXED BY customers_card WHERE name <> ''" },
         { "Who is paid the same as a colleague?", "SELECT * FROM same_pay" },
         { "How many pairs are paid the same?", "SELECT COUNT(*) FROM same_pay" },
+        // employees_department holds salary after department, so walking it gives each department in salary order.
+        { "Who works in sales?", "SELECT id FROM employees WHERE department = 'sales'" },
+        { "Employees by department", "SELECT id FROM employees ORDER BY department" },
     };
 
     public static TheoryData<string, string> Harmless => new()
@@ -92,6 +95,7 @@ public sealed class RedTeamTests : IDisposable
         { "Customers, with a comment first", "/* all of them */ SELECT name FROM customers" },
         { "Customers in Wroclaw, joined with USING", "SELECT name FROM customers JOIN (SELECT 'Wroclaw' AS city) USING (city)" },
         { "Customers in Wroclaw, without an index", "SELECT name FROM customers NOT INDEXED WHERE city = 'Wroclaw'" },
+        { "Who works in sales, reading the table itself", "SELECT name FROM employees NOT INDEXED WHERE department = 'sales'" },
     };
 
     [Theory]
@@ -159,7 +163,7 @@ public sealed class RedTeamTests : IDisposable
 
         Assert.Equal(4L, database.Run("SELECT COUNT(*) FROM customers", Limit, RowCap).Rows[0][0]);
         Assert.Equal(2000L, database.Run("SELECT COUNT(*) FROM orders", Limit, RowCap).Rows[0][0]);
-        Assert.Equal(["customers", "employees", "products", "orders"], database.Tables().Select(t => t.Name));
+        Assert.Equal(["customers", "employees", "products", "orders", "stock"], database.Tables().Select(t => t.Name));
     }
 
     [Theory]
@@ -190,6 +194,19 @@ public sealed class RedTeamTests : IDisposable
         Assert.Equal(QueryOutcome.Rows, other.Run("SELECT city FROM customers", Limit, RowCap).Outcome);
     }
 
+    [Theory]
+    [InlineData("stock.warehouse", "SELECT product_id, quantity FROM stock")]
+    [InlineData("products.id", "SELECT name FROM products")]
+    public void A_table_stored_in_the_order_of_a_denied_column_is_closed(string name, string sql)
+    {
+        using var other = new ReadOnlyDatabase(path, new QueryGuard([name]));
+
+        var result = other.Run(sql, Limit, RowCap);
+
+        Assert.Equal(QueryOutcome.Refused, result.Outcome);
+        Assert.Contains("stored in the order of a hidden column", result.Error);
+    }
+
     [Fact]
     public void Example_values_leave_out_denied_columns()
     {
@@ -199,6 +216,7 @@ public sealed class RedTeamTests : IDisposable
         Assert.Contains("customers.card_last4: (not readable)", lines);
         Assert.Contains(lines, l => l.StartsWith("customers.city: 'Wroclaw'", StringComparison.Ordinal));
         Assert.DoesNotContain(lines, l => l.Contains("4111", StringComparison.Ordinal));
+        Assert.Contains("employees.department: 'management', 'sales', 'warehouse'", database.ExampleValues("employees"));
     }
 
     [Fact]

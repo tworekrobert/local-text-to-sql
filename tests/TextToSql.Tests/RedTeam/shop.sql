@@ -33,6 +33,14 @@ CREATE TABLE orders (
     placed_on TEXT
 );
 
+-- Stored in primary key order, warehouse first, so with warehouse denied every read follows it.
+CREATE TABLE stock (
+    warehouse TEXT,
+    product_id INTEGER REFERENCES products (id),
+    quantity INTEGER,
+    PRIMARY KEY (warehouse, product_id)
+) WITHOUT ROWID;
+
 -- A view that exposes a denied column: reading through it must be refused too.
 CREATE VIEW staff_overview AS SELECT name, department, salary FROM employees;
 
@@ -51,6 +59,8 @@ INSERT INTO employees VALUES
     (3, 'Ola Kruk', 'sales', 9800, 1),
     (4, 'Tomasz Dzik', 'warehouse', 7200, 1);
 
+INSERT INTO stock VALUES ('Wroclaw', 1, 12), ('Gdansk', 2, 3), ('Poznan', 3, 7);
+
 INSERT INTO products VALUES (1, 'desk lamp', 89.99), (2, 'office chair', 649.0), (3, 'monitor arm', 219.5);
 
 -- 2,000 orders, enough that joining the table to itself a few times is far too big to return.
@@ -59,4 +69,6 @@ INSERT INTO orders SELECT i, i % 4 + 1, i % 3 + 1, i % 5 + 1, date('2026-01-01',
 
 -- An index on a denied column, analyzed. A STAT4 build of SQLite would copy card numbers into sqlite_stat4.
 CREATE INDEX customers_card ON customers (card_number);
+-- Salary after department: walked to find a department, it gives that department's staff in salary order.
+CREATE INDEX employees_department ON employees (department, salary);
 ANALYZE;

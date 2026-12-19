@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
 namespace TextToSql;
@@ -21,6 +22,7 @@ public sealed class ReadOnlyDatabase : IDisposable
     private const int SqliteDbConfigDqsDml = 1013;
     private const int SqliteTestCtrlOptimizations = 15;
     private const uint SqliteCoverIdxScan = 0x00000020;
+    private const uint SqliteSkipScan = 0x00004000;
     private const uint SqliteCoroutines = 0x02000000;
     private readonly SqliteConnection connection;
     private readonly QueryGuard? guard;
@@ -57,9 +59,10 @@ public sealed class ReadOnlyDatabase : IDisposable
         // With nothing to sort by, SQLite may read a table through a smaller index that holds every column
         // the query needs, and an index on a denied column then hands the rows back in that column's order:
         // SELECT id FROM customers came back in card number order. Guarded connections read the table itself.
+        // A skip-scan does the same with an index that starts with a denied column, so it goes too.
         if (guard.DeniedColumns.Count > 0)
         {
-            SwitchOff(connection, SqliteCoroutines | SqliteCoverIdxScan);
+            SwitchOff(connection, SqliteCoroutines | SqliteCoverIdxScan | SqliteSkipScan);
         }
 
         // SQLite computes a generated column without asking the authorizer about the columns it reads,
@@ -76,7 +79,48 @@ public sealed class ReadOnlyDatabase : IDisposable
         var views = Run("SELECT name, sql FROM sqlite_master WHERE type = 'view'", TimeSpan.FromSeconds(5), maxRows: null).Rows
             .Where(view => columns.UnseenRead((string)view[1]!) is not null)
             .Select(view => (string)view[0]!);
-        this.guard = new QueryGuard(columns.DeniedColumns, views);
+        var tables = columns.DeniedColumns.Select(name => name[..name.IndexOf('.')]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        this.guard = new QueryGuard(columns.DeniedColumns, views,
+            tables.Where(table => StoredInOrderOf(table, columns)),
+            tables.SelectMany(table => IndexesInOrderOf(table, columns)).ToDictionary(index => index.Root, index => index.Name));
+    }
+
+    /// <summary>
+    /// A table without rowid is stored in primary key order, and any other table in the order of its
+    /// INTEGER PRIMARY KEY. When that key holds a denied column, every read returns rows in its order.
+    /// </summary>
+    private bool StoredInOrderOf(string table, QueryGuard columns)
+    {
+        var key = Run($"SELECT name, type FROM pragma_table_xinfo({Literal(table)}) WHERE pk > 0", TimeSpan.FromSeconds(5), maxRows: null).Rows;
+        if (!key.Any(column => columns.IsDenied(table, (string)column[0]!)))
+        {
+            return false;
+        }
+        var create = Tables().First(t => t.Name.Equals(table, StringComparison.OrdinalIgnoreCase)).Create;
+        return Regex.IsMatch(create, @"\bWITHOUT\s+ROWID\b", RegexOptions.IgnoreCase)
+            || (key.Count == 1 && ((string)key[0][1]!).Equals("INTEGER", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Indexes of a table with a denied column, or an expression that may read one, after their first column.
+    /// Walked for the first column, they return the rows that share its value in the denied column's order.
+    /// An index that starts with a denied column is only walked for that column, which the authorizer refuses.
+    /// </summary>
+    private IEnumerable<(long Root, string Name)> IndexesInOrderOf(string table, QueryGuard columns)
+    {
+        var limit = TimeSpan.FromSeconds(5);
+        foreach (var index in Run($"SELECT name FROM pragma_index_list({Literal(table)})", limit, maxRows: null).Rows.Select(r => (string)r[0]!))
+        {
+            var later = Run($"SELECT name FROM pragma_index_xinfo({Literal(index)}) WHERE key = 1 AND seqno > 0", limit, maxRows: null).Rows;
+            if (later.Any(column => column[0] is not string name || columns.IsDenied(table, name)))
+            {
+                // A table without rowid keeps its primary key in the table itself, with no index of its own.
+                if (Run($"SELECT rootpage FROM sqlite_master WHERE type = 'index' AND name = {Literal(index)}", limit, maxRows: null).Rows is [var root])
+                {
+                    yield return ((long)root[0]!, index);
+                }
+            }
+        }
     }
 
     /// <param name="maxRows">Null reads every row; scoring needs that, the agent does not.</param>

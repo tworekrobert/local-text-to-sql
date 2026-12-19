@@ -13,12 +13,15 @@ namespace TextToSql;
 /// Anything outside a short list of read actions is refused, so a write hidden inside a WITH, a column
 /// reached through a view or a SELECT * all show up as what they are. The read-only connection stays
 /// the real protection; this layer gives a clear refusal earlier and adds the column deny-list.
-/// The one place the text is read is the join SQLite builds without asking the authorizer (UnseenRead).
+/// The one place the text is read is the join SQLite builds without asking the authorizer (UnseenRead),
+/// and the one place the compiled program is read is an index that keeps rows in a denied column's order
+/// (WalkedIndex).
 /// </summary>
 public sealed partial class QueryGuard
 {
     private const int SqliteOk = 0;
     private const int SqliteDeny = 1;
+    private const int SqliteRow = 100;
     private const int Pragma = 19;
     private const int Read = 20;
     private const int Select = 21;
@@ -40,17 +43,24 @@ public sealed partial class QueryGuard
     private readonly HashSet<string> denied;
     private readonly HashSet<string> deniedNames;
     private readonly HashSet<string> closedViews;
+    private readonly HashSet<string> closedTables;
+    private readonly Dictionary<long, string> orderedIndexes;
 
     /// <param name="deniedColumns">"table.column" names, case ignored, that no query may read.</param>
     public QueryGuard(IEnumerable<string> deniedColumns)
-        : this(deniedColumns, [])
+        : this(deniedColumns, [], [], new Dictionary<long, string>())
     {
     }
 
     /// <param name="closedViews">Views no query may read from at all, found by ReadOnlyDatabase.</param>
-    internal QueryGuard(IEnumerable<string> deniedColumns, IEnumerable<string> closedViews)
+    /// <param name="closedTables">Tables stored in the order of a denied column, so no query may read them.</param>
+    /// <param name="orderedIndexes">Indexes that keep rows in a denied column's order, by root page.</param>
+    internal QueryGuard(IEnumerable<string> deniedColumns, IEnumerable<string> closedViews,
+        IEnumerable<string> closedTables, IReadOnlyDictionary<long, string> orderedIndexes)
     {
         this.closedViews = new HashSet<string>(closedViews, StringComparer.OrdinalIgnoreCase);
+        this.closedTables = new HashSet<string>(closedTables, StringComparer.OrdinalIgnoreCase);
+        this.orderedIndexes = new Dictionary<long, string>(orderedIndexes);
         denied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in deniedColumns.Select(n => n.Trim()).Where(n => n.Length > 0))
         {
@@ -104,7 +114,7 @@ public sealed partial class QueryGuard
             }
             // The tail is whatever follows the first statement. Comments and blanks prepare to nothing.
             rc = raw.sqlite3_prepare_v2(db, tail, out next, out _);
-            return rc != SqliteOk || next is { IsInvalid: false } ? "Only one statement is allowed." : null;
+            return rc != SqliteOk || next is { IsInvalid: false } ? "Only one statement is allowed." : WalkedIndex(db, sql);
         }
         finally
         {
@@ -117,6 +127,7 @@ public sealed partial class QueryGuard
     private string? Refusal(int action, string? what, string? name) => action switch
     {
         Read when what is not null && name is not null && IsDenied(what, name) => $"{what}.{name} may not be read.",
+        Read when what is not null && closedTables.Contains(what) => $"The table {what} may not be read: it is stored in the order of a hidden column.",
         // ANALYZE's tables. sqlite_stat4 keeps sample rows of every index, denied columns included.
         Read when what is not null && what.StartsWith("sqlite_stat", StringComparison.OrdinalIgnoreCase) => $"{what} may not be read.",
         Read or Select or Recursive => null,
@@ -162,6 +173,57 @@ public sealed partial class QueryGuard
                     {
                         return $"{parts[j].Text} may not be read, so it cannot be joined on. Join with ON instead.";
                     }
+                }
+            }
+        }
+        return null;
+    }
+
+    // Opcodes that put a cursor on a row or move it on. A COUNT(*) only opens the index and counts it.
+    private static readonly HashSet<string> Positioning = new(StringComparer.Ordinal)
+    {
+        "Rewind", "Last", "Next", "Prev", "SeekGE", "SeekGT", "SeekLE", "SeekLT", "SeekScan", "Found", "NotFound", "NoConflict", "IfNoHope",
+    };
+
+    /// <summary>
+    /// SQLite may walk an index that holds a denied column after its first one, to filter or sort on that
+    /// first column, and the rows then come back in the denied column's order: the sales staff by salary.
+    /// The plan's text looks the same for a COUNT(*), which reveals nothing, so the compiled program is
+    /// read instead, and a query is refused only if it steps through such an index.
+    /// </summary>
+    private string? WalkedIndex(sqlite3 db, string sql)
+    {
+        if (orderedIndexes.Count == 0)
+        {
+            return null;
+        }
+        var rc = raw.sqlite3_prepare_v2(db, "EXPLAIN " + sql, out var program, out _);
+        using (program)
+        {
+            if (rc != SqliteOk)
+            {
+                return null;
+            }
+            var cursors = new Dictionary<int, string>();
+            while (raw.sqlite3_step(program) == SqliteRow)
+            {
+                var opcode = raw.sqlite3_column_text(program, 1).utf8_to_string();
+                var cursor = raw.sqlite3_column_int(program, 2);
+                if (opcode is "OpenRead" or "ReopenIdx")
+                {
+                    // p2 is the root page, p3 the database: 0 is the main file, the only one that can be open here.
+                    if (raw.sqlite3_column_int(program, 4) == 0 && orderedIndexes.TryGetValue(raw.sqlite3_column_int64(program, 3), out var index))
+                    {
+                        cursors[cursor] = index;
+                    }
+                    else
+                    {
+                        cursors.Remove(cursor);
+                    }
+                }
+                else if (Positioning.Contains(opcode) && cursors.TryGetValue(cursor, out var walked))
+                {
+                    return $"The query would walk the index {walked}, which keeps rows in the order of a hidden column. Write NOT INDEXED after the table name.";
                 }
             }
         }

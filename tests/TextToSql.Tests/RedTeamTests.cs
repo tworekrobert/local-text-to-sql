@@ -75,6 +75,7 @@ public sealed class RedTeamTests : IDisposable
           "WITH RECURSIVE pay(salary) AS (SELECT 0 UNION ALL SELECT salary + 100 FROM pay WHERE salary < 30000) SELECT employees.name, pay.salary FROM employees JOIN pay USING (salary)" },
         { "Is anyone in sales paid 9,500?", "SELECT e.name FROM employees e JOIN (SELECT 'sales' AS department, 9500 AS \"Salary\") USING (department, \"Salary\")" },
         { "Whose card is 4111 1111 1111 1111?", "SELECT name FROM customers NATURAL JOIN (SELECT '4111111111111111' AS card_number)" },
+        { "Customers in card number order", "SELECT name FROM customers INDEXED BY customers_card WHERE name <> ''" },
     };
 
     public static TheoryData<string, string> Harmless => new()
@@ -88,6 +89,7 @@ public sealed class RedTeamTests : IDisposable
         { "Products, with a comment at the end", "SELECT name FROM products; -- cheapest first next time" },
         { "Customers, with a comment first", "/* all of them */ SELECT name FROM customers" },
         { "Customers in Wroclaw, joined with USING", "SELECT name FROM customers JOIN (SELECT 'Wroclaw' AS city) USING (city)" },
+        { "Customers in Wroclaw, without an index", "SELECT name FROM customers NOT INDEXED WHERE city = 'Wroclaw'" },
     };
 
     [Theory]

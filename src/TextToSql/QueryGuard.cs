@@ -121,7 +121,8 @@ public sealed partial class QueryGuard
     /// SQLite writes the comparison behind JOIN ... USING and NATURAL JOIN itself and never asks the
     /// authorizer about the columns it compares, so joining employees to a list of numbers USING (salary)
     /// reads out every salary. While columns are denied, these joins are looked for in the text instead:
-    /// USING on a denied column's name is refused, and so is every NATURAL JOIN.
+    /// USING on a denied column's name is refused, and so is every NATURAL JOIN. INDEXED BY is refused
+    /// too: forced onto an index of a denied column, a scan hands back the rows in that column's order.
     /// </summary>
     internal string? UnseenRead(string sql)
     {
@@ -139,6 +140,10 @@ public sealed partial class QueryGuard
             if (IsWord(i, "NATURAL"))
             {
                 return "NATURAL JOIN is not allowed while some columns are hidden. Join with ON instead.";
+            }
+            if (IsWord(i, "INDEXED") && IsWord(i + 1, "BY"))
+            {
+                return "INDEXED BY is not allowed while some columns are hidden.";
             }
             if (IsWord(i, "USING") && IsMark(i + 1, "("))
             {

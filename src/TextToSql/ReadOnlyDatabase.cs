@@ -232,11 +232,34 @@ public sealed class ReadOnlyDatabase : IDisposable
         // A one-row subquery joined to a table now runs as a co-routine, re-run for every outer row.
         // Two references (q518, q701) go from about a second to past the 30-second limit. Turning
         // off only that optimisation brings back the old plan; over 374 references compared with
-        // SQLite 3.37 the total time stayed the same. sqlite3_test_control is SQLite's own switch for
-        // this, not exposed by SQLitePCLRaw, so it is called directly in the same native library.
-        sqlite3_test_control(SqliteTestCtrlOptimizations, connection.Handle!.DangerousGetHandle(), SqliteCoroutines);
+        // SQLite 3.37 the total time stayed the same.
+        SwitchOff(connection, SqliteCoroutines);
+    }
+
+    /// <summary>
+    /// Turns off exactly these query planner optimisations on the connection; each call replaces the last.
+    /// sqlite3_test_control is SQLite's own switch for this, not exposed by SQLitePCLRaw, so it is called
+    /// directly in the same native library. It takes C varargs, which Apple Silicon passes on the stack
+    /// instead of in registers, so there the eight argument registers are filled first and the database
+    /// and the mask land where SQLite reads them. Without that the switch did nothing on an M-series Mac.
+    /// </summary>
+    private static void SwitchOff(SqliteConnection connection, uint optimizations)
+    {
+        var db = connection.Handle!.DangerousGetHandle();
+        if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+        {
+            sqlite3_test_control_on_stack(SqliteTestCtrlOptimizations, 0, 0, 0, 0, 0, 0, 0, db, optimizations);
+        }
+        else
+        {
+            sqlite3_test_control(SqliteTestCtrlOptimizations, db, optimizations);
+        }
     }
 
     [DllImport("e_sqlite3", CallingConvention = CallingConvention.Cdecl)]
     private static extern int sqlite3_test_control(int op, IntPtr db, uint disabledOptimizations);
+
+    [DllImport("e_sqlite3", EntryPoint = "sqlite3_test_control", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_test_control_on_stack(
+        int op, nint x1, nint x2, nint x3, nint x4, nint x5, nint x6, nint x7, IntPtr db, ulong disabledOptimizations);
 }

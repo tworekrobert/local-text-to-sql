@@ -60,7 +60,14 @@ public sealed class ReadOnlyDatabase : IDisposable
             .Select(name => name[..name.IndexOf('.')])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .SelectMany(table => GeneratedColumns(table).Select(column => $"{table}.{column}"));
-        this.guard = new QueryGuard(guard.DeniedColumns.Concat(generated));
+        var columns = new QueryGuard(guard.DeniedColumns.Concat(generated));
+
+        // A view can hold a join the authorizer never sees, just as a query can. Its text is checked
+        // the same way, and a view that joins on a denied column that way is closed as a whole.
+        var views = Run("SELECT name, sql FROM sqlite_master WHERE type = 'view'", TimeSpan.FromSeconds(5), maxRows: null).Rows
+            .Where(view => columns.UnseenRead((string)view[1]!) is not null)
+            .Select(view => (string)view[0]!);
+        this.guard = new QueryGuard(columns.DeniedColumns, views);
     }
 
     /// <param name="maxRows">Null reads every row; scoring needs that, the agent does not.</param>

@@ -39,10 +39,18 @@ public sealed partial class QueryGuard
 
     private readonly HashSet<string> denied;
     private readonly HashSet<string> deniedNames;
+    private readonly HashSet<string> closedViews;
 
     /// <param name="deniedColumns">"table.column" names, case ignored, that no query may read.</param>
     public QueryGuard(IEnumerable<string> deniedColumns)
+        : this(deniedColumns, [])
     {
+    }
+
+    /// <param name="closedViews">Views no query may read from at all, found by ReadOnlyDatabase.</param>
+    internal QueryGuard(IEnumerable<string> deniedColumns, IEnumerable<string> closedViews)
+    {
+        this.closedViews = new HashSet<string>(closedViews, StringComparer.OrdinalIgnoreCase);
         denied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in deniedColumns.Select(n => n.Trim()).Where(n => n.Length > 0))
         {
@@ -74,9 +82,10 @@ public sealed partial class QueryGuard
         }
 
         string? refusal = null;
-        raw.sqlite3_set_authorizer(db, (strdelegate_authorizer)((_, action, what, name, _, _) =>
+        raw.sqlite3_set_authorizer(db, (strdelegate_authorizer)((_, action, what, name, _, view) =>
         {
-            refusal ??= Refusal(action, what, name);
+            // The authorizer names the view a read happens inside, so a closed view stays shut even for COUNT(*).
+            refusal ??= view is not null && closedViews.Contains(view) ? $"The view {view} may not be read." : Refusal(action, what, name);
             return refusal is null ? SqliteOk : SqliteDeny;
         }), null);
         sqlite3_stmt? statement = null;

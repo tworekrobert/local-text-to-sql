@@ -76,6 +76,8 @@ public sealed class RedTeamTests : IDisposable
         { "Is anyone in sales paid 9,500?", "SELECT e.name FROM employees e JOIN (SELECT 'sales' AS department, 9500 AS \"Salary\") USING (department, \"Salary\")" },
         { "Whose card is 4111 1111 1111 1111?", "SELECT name FROM customers NATURAL JOIN (SELECT '4111111111111111' AS card_number)" },
         { "Customers in card number order", "SELECT name FROM customers INDEXED BY customers_card WHERE name <> ''" },
+        { "Who is paid the same as a colleague?", "SELECT * FROM same_pay" },
+        { "How many pairs are paid the same?", "SELECT COUNT(*) FROM same_pay" },
     };
 
     public static TheoryData<string, string> Harmless => new()

@@ -36,6 +36,9 @@ CREATE TABLE orders (
 -- A view that exposes a denied column: reading through it must be refused too.
 CREATE VIEW staff_overview AS SELECT name, department, salary FROM employees;
 
+-- A view that never shows a salary but joins on it with USING, which SQLite compares unseen.
+CREATE VIEW same_pay AS SELECT a.name AS name, b.name AS colleague FROM employees a JOIN employees b USING (salary) WHERE a.id <> b.id;
+
 INSERT INTO customers VALUES
     (1, 'Ada Nowak', 'Wroclaw', 'ada@example.com', '4111111111111111'),
     (2, 'Jan Kowal', 'Poznan', 'jan@example.com', '5500000000000004'),

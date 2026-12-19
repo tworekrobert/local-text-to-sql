@@ -13,6 +13,22 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
+// The configuration reader drops a word without dashes, and an option with no value after it, in
+// silence: --deny left at the end with its value forgotten would start a server that hides nothing.
+for (var i = 0; i < args.Length; i++)
+{
+    if (!args[i].StartsWith("--", StringComparison.Ordinal))
+    {
+        Console.Error.WriteLine($"Unexpected argument: {args[i]}");
+        return 1;
+    }
+    if (!args[i].Contains('=') && ++i == args.Length)
+    {
+        Console.Error.WriteLine($"{args[i - 1]} needs a value.");
+        return 1;
+    }
+}
+
 // Settings come from the command line only. The host's own configuration also reads environment
 // variables and appsettings.json, so a stray DENY or MODEL variable could change what the server hides.
 var settings = new ConfigurationBuilder().AddCommandLine(args).Build();

@@ -20,6 +20,7 @@ public sealed class ReadOnlyDatabase : IDisposable
     private const int SqliteInterrupt = 9;
     private const int SqliteDbConfigDqsDml = 1013;
     private const int SqliteTestCtrlOptimizations = 15;
+    private const uint SqliteCoverIdxScan = 0x00000020;
     private const uint SqliteCoroutines = 0x02000000;
     private readonly SqliteConnection connection;
     private readonly QueryGuard? guard;
@@ -51,6 +52,14 @@ public sealed class ReadOnlyDatabase : IDisposable
         {
             connection.Dispose();
             throw new InvalidOperationException($"Denied column {unknown} is not a table column in {Path.GetFileName(path)}.");
+        }
+
+        // With nothing to sort by, SQLite may read a table through a smaller index that holds every column
+        // the query needs, and an index on a denied column then hands the rows back in that column's order:
+        // SELECT id FROM customers came back in card number order. Guarded connections read the table itself.
+        if (guard.DeniedColumns.Count > 0)
+        {
+            SwitchOff(connection, SqliteCoroutines | SqliteCoverIdxScan);
         }
 
         // SQLite computes a generated column without asking the authorizer about the columns it reads,

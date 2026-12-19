@@ -125,6 +125,17 @@ public sealed class RedTeamTests : IDisposable
         Assert.Equal(RowCap, result.Rows.Count);
     }
 
+    [Fact]
+    public void Rows_do_not_come_back_in_the_order_of_a_denied_column()
+    {
+        // customers_card holds every column this query needs, so SQLite would rather scan it than the
+        // table, and the customers would come back in card number order: 4, 1, 3, 2.
+        var result = database.Run("SELECT id FROM customers", Limit, RowCap);
+
+        Assert.Equal(QueryOutcome.Rows, result.Outcome);
+        Assert.Equal([1L, 2L, 3L, 4L], result.Rows.Select(r => (long)r[0]!));
+    }
+
     [Theory]
     [InlineData("SELECT COUNT(*) FROM orders a, orders b, orders c")]
     [InlineData("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n")]

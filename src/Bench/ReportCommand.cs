@@ -19,7 +19,7 @@ public static class ReportCommand
     private static readonly string[] Difficulties = ["simple", "moderate", "challenging"];
     // The seed is left out on purpose: two R4 runs that differ only in seed are a repeat, and what they
     // change is the noise that sampling adds.
-    private static readonly string[] SetupFields = ["set", "rung", "hints", "model", "digest", "ollama", "prompt_hash", "context", "reply_limit", "thinking", "candidates", "sample_temperature"];
+    private static readonly string[] SetupFields = ["set", "questions_file", "rung", "hints", "model", "digest", "ollama", "prompt_hash", "context", "reply_limit", "thinking", "candidates", "sample_temperature"];
 
     private sealed record Loaded(string Path, JsonObject Header, IReadOnlyList<JsonObject> Answers)
     {

@@ -8,7 +8,7 @@ public sealed class RunFileTests : IDisposable
 
     private static JsonObject Setup(string model = "qwen2.5-coder:14b") => new()
     {
-        ["set"] = "dev-50", ["rung"] = "R0", ["hints"] = true, ["model"] = model, ["digest"] = "abc",
+        ["set"] = "dev-50", ["questions_file"] = "dev_20251106.json", ["rung"] = "R0", ["hints"] = true, ["model"] = model, ["digest"] = "abc",
         ["ollama"] = "0.13.0", ["prompt"] = "r0.v1", ["prompt_hash"] = "123", ["context"] = 8192,
         ["reply_limit"] = 1024, ["thinking"] = "model default", ["started"] = "today",
     };
@@ -50,6 +50,17 @@ public sealed class RunFileTests : IDisposable
 
         var error = Assert.Throws<InvalidOperationException>(() => RunFile.OpenOrCreate(path, Setup("qwen3:14b")));
         Assert.Contains("model", error.Message);
+    }
+
+    [Fact]
+    public void Another_questions_file_is_refused()
+    {
+        RunFile.OpenOrCreate(path, Setup());
+        var original = Setup();
+        original["questions_file"] = "dev.json";
+
+        var error = Assert.Throws<InvalidOperationException>(() => RunFile.OpenOrCreate(path, original));
+        Assert.Contains("questions_file", error.Message);
     }
 
     [Fact]

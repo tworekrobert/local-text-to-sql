@@ -13,7 +13,7 @@ public sealed class RunFile
 {
     // Fields that must match for a resumed run to stay one experiment.
     private static readonly string[] SetupFields =
-        ["set", "rung", "hints", "model", "digest", "ollama", "prompt", "prompt_hash", "context", "reply_limit", "thinking",
+        ["set", "questions_file", "rung", "hints", "model", "digest", "ollama", "prompt", "prompt_hash", "context", "reply_limit", "thinking",
          "candidates", "sample_temperature", "seed"];
 
     private readonly List<JsonObject> answers;

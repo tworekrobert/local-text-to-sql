@@ -22,9 +22,10 @@ public static class AskCommand
         var guard = Setup.Guard(options);
         options.RejectUnknown();
 
-        var path = Directory.EnumerateFiles(databases, dbId + ".sqlite", SearchOption.AllDirectories)
-            .FirstOrDefault(p => !p.Contains("__MACOSX", StringComparison.Ordinal))
-            ?? throw new FileNotFoundException($"No {dbId}.sqlite under {databases}.");
+        // Looked up as a run does, not as a file pattern: --db "*" would have opened whichever database came first.
+        var path = BirdDataset.FindDatabases(databases).TryGetValue(dbId, out var found)
+            ? found
+            : throw new FileNotFoundException($"No {dbId}.sqlite under {databases}.");
 
         using var database = new ReadOnlyDatabase(path, guard);
         var agent = new SqlAgent(model, rung);

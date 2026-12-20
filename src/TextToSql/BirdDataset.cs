@@ -80,7 +80,8 @@ public sealed class BirdDataset
             e.GetProperty("difficulty").GetString()!)).ToList();
     }
 
-    private static Dictionary<string, string> FindDatabases(string root)
+    /// <summary>Every database file under root by name, so a name is only ever matched whole.</summary>
+    public static Dictionary<string, string> FindDatabases(string root)
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var path in Directory.EnumerateFiles(root, "*.sqlite", SearchOption.AllDirectories))
